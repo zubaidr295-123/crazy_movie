@@ -1,0 +1,126 @@
+.custom-navbar {
+  transition: background-color 0.4s cubic-bezier(0.4, 0, 0.2, 1), 
+              padding 0.4s cubic-bezier(0.4, 0, 0.2, 1), 
+              backdrop-filter 0.4s ease;
+  padding: 0.5rem 0;
+  z-index: 1050;
+  background-color: transparent;
+  border-bottom: 1px solid transparent;
+}
+
+.custom-navbar.scrolled {
+  background-color: var(--bg-overlay);
+  padding: 0.3rem 0;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.brand-logo {
+  transition: var(--transition);
+}
+
+.brand-logo:hover {
+  transform: scale(1.05);
+}
+
+.brand-text {
+  color: var(--text-primary);
+  letter-spacing: 2px;
+  font-weight: 800;
+}
+
+.logo-icon {
+  background: var(--primary);
+  color: white;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85em;
+  box-shadow: var(--shadow-glow);
+}
+
+.nav-item-custom {
+  color: var(--text-primary) !important;
+  font-weight: 600;
+  letter-spacing: 1px;
+  transition: var(--transition);
+  position: relative;
+  opacity: 0.7;
+}
+
+.nav-item-custom:hover {
+  opacity: 1;
+  color: var(--primary) !important;
+}
+
+.nav-item-custom::after {
+  content: '';
+  position: absolute;
+  width: 0;
+  height: 2px;
+  bottom: 0;
+  left: 50%;
+  background-color: var(--primary);
+  transition: var(--transition);
+  transform: translateX(-50%);
+}
+
+.nav-item-custom:hover::after {
+  width: 20px;
+}
+
+.vault-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  padding: 6px 14px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.vault-status i {
+  color: var(--primary);
+}
+
+@media (max-width: 991.98px) {
+  .custom-navbar {
+    background-color: var(--bg-surface);
+    padding: 0.5rem 0;
+  }
+  
+  .navbar-collapse {
+    background: var(--bg-surface);
+    margin-top: 10px;
+    padding: 20px;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-hover);
+    border: 1px solid var(--glass-border);
+  }
+
+  .nav-item-custom {
+    padding: 12px 0 !important;
+    text-align: center;
+  }
+
+  .nav-item-custom::after {
+    display: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .brand-text {
+    font-size: 1.1rem;
+    letter-spacing: 1px;
+  }
+
+  .brand-logo img {
+    width: 28px !important;
+    height: 28px !important;
+  }
+}

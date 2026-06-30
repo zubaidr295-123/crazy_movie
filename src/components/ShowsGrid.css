@@ -1,0 +1,583 @@
+.shows-grid-section {
+  background-color: var(--bg-base);
+  padding: 100px 0;
+  transition: background-color 0.4s ease;
+}
+
+.grid-show-card {
+  transition: var(--transition-spring);
+  overflow: hidden;
+  border-radius: var(--radius-md) !important;
+  background: var(--bg-card) !important;
+  border: 1px solid var(--glass-border) !important;
+}
+
+.grid-show-card:hover {
+  transform: translateY(-12px);
+  box-shadow: var(--shadow-hover) !important;
+}
+
+.grid-img-container {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-elevated);
+  height: 380px;
+}
+
+@media (max-width: 991.98px) {
+  .grid-img-container {
+    height: 300px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .grid-img-container {
+    height: 240px !important;
+  }
+}
+
+.grid-img-container img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+
+.grid-show-card:hover img {
+  transform: scale(1.08);
+}
+
+.grid-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--bg-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.grid-img-container:hover .grid-overlay {
+  opacity: 1;
+}
+
+.downloaded-badge {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  color: white;
+  padding: 6px 14px;
+  border-radius: 30px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+  z-index: 2;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.movie-player-modal .modal-content {
+  box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
+  border-radius: var(--radius-lg);
+}
+
+@media (max-width: 575.98px) {
+  .movie-player-modal .modal-content {
+    border-radius: 0;
+  }
+
+  .movie-player-modal .modal-dialog {
+    margin: 0;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .movie-player-modal .modal-body {
+    padding: 0;
+  }
+
+  .movie-player-modal .modal-header {
+    padding: 10px 12px;
+  }
+}
+
+.movie-player-modal video {
+  border-bottom: 3px solid var(--primary);
+}
+
+.ad-slot {
+  min-height: 250px;
+  background: linear-gradient(135deg, #000, #1a1a1a);
+  border-style: dashed !important;
+}
+
+@media (max-width: 575.98px) {
+  .ad-slot {
+    min-height: 180px;
+  }
+}
+
+.border-dashed {
+  border-style: dashed !important;
+  border-width: 2px !important;
+}
+
+/* Download feedback alert */
+.download-feedback-alert {
+  border-radius: var(--radius-md) !important;
+  animation: slideDownFade 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes slideDownFade {
+  from {
+    opacity: 0;
+    transform: translateY(-25px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Compact action buttons */
+.grid-action-btn {
+  font-size: 0.78rem !important;
+  padding: 8px 12px !important;
+  letter-spacing: 0.5px;
+  border-radius: 8px !important;
+}
+
+.grid-action-btn i {
+  font-size: 0.9rem !important;
+}
+
+@media (max-width: 768px) {
+  .shows-grid-section {
+    padding: 40px 0;
+  }
+
+  .text-glow {
+    font-size: 1.6rem;
+  }
+
+  .movie-count-pill {
+    padding: 4px 12px;
+    font-size: 0.7rem;
+  }
+
+  .grid-overlay {
+    opacity: 1;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, transparent 100%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 10px;
+  }
+
+  .grid-action-btn {
+    font-size: 0.65rem !important;
+    padding: 6px 10px !important;
+    margin-bottom: 2px !important;
+  }
+
+  .card-body {
+    padding: 10px !important;
+  }
+
+  .card-title {
+    font-size: 0.85rem !important;
+    margin-bottom: 4px !important;
+  }
+
+  .premium-badge {
+    font-size: 0.5rem;
+    padding: 2px 6px;
+  }
+
+  .downloaded-badge {
+    padding: 4px 8px;
+    font-size: 0.55rem;
+    top: 8px;
+    right: 8px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .grid-action-btn {
+    font-size: 0.7rem !important;
+    padding: 8px 12px !important;
+  }
+
+  .card-title {
+    font-size: 0.75rem !important;
+  }
+
+  .small.text-white.opacity-75 {
+    display: none;
+    /* Hide size on very small screens to save space */
+  }
+}
+
+/* ── Audio track overlay button ──────────────────────────────────────────── */
+.video-wrapper {
+  position: relative;
+  line-height: 0;
+  width: 100%;
+  max-width: calc(80vh * 16 / 9);
+  margin: 0 auto;
+  aspect-ratio: 16 / 9;
+  background-color: #000;
+  overflow: hidden;
+}
+
+.video-wrapper video {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  object-fit: contain;
+}
+
+/* When the wrapper div becomes the fullscreen element (via our redirect logic),
+   expand it to fill the entire screen so video + overlay both display correctly */
+.video-wrapper:fullscreen,
+.video-wrapper:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative; /* ensure absolute children anchor to this element */
+}
+
+/* The audio-track-overlay must stretch to fill the whole wrapper in fullscreen */
+.video-wrapper:fullscreen .audio-track-overlay,
+.video-wrapper:-webkit-full-screen .audio-track-overlay {
+  width: 100%;
+  height: 100%;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+}
+
+/* When the <video> itself is the fullscreen element, make it position:relative
+   so our portal-rendered audio button (position:absolute) anchors to it */
+video:fullscreen,
+video:-webkit-full-screen {
+  position: relative !important;
+}
+
+/* Video fills the wrapper in fullscreen */
+.video-wrapper:fullscreen video,
+.video-wrapper:-webkit-full-screen video {
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100vh !important;
+  object-fit: contain;
+}
+
+/* Hide the native video fullscreen button. The custom overlay button fullscreens
+   .video-wrapper instead, which keeps the audio language button visible. */
+video::-webkit-media-controls-fullscreen-button {
+  display: none !important;
+  width: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+video::-webkit-media-controls-mute-button { display: none !important; width: 0 !important; opacity: 0 !important; pointer-events: none !important; }
+video::-webkit-media-controls-volume-slider { display: none !important; width: 0 !important; opacity: 0 !important; pointer-events: none !important; }
+video::-webkit-media-controls-volume-control-container { display: none !important; width: 0 !important; opacity: 0 !important; pointer-events: none !important; }
+video::-webkit-media-controls-overflow-button { display: none !important; width: 0 !important; opacity: 0 !important; pointer-events: none !important; }
+video::-webkit-media-controls-overflow-menu-button { display: none !important; width: 0 !important; opacity: 0 !important; pointer-events: none !important; }
+video::-internal-media-controls-overflow-button { display: none !important; width: 0 !important; opacity: 0 !important; pointer-events: none !important; }
+video::-internal-media-controls-overflow-menu-button { display: none !important; width: 0 !important; opacity: 0 !important; pointer-events: none !important; }
+
+video::-webkit-media-controls-current-time-display { display: none !important; }
+video::-webkit-media-controls-time-remaining-display { display: none !important; }
+
+.player-overlay-controls {
+  pointer-events: auto;
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  line-height: 0;
+  pointer-events: auto;;
+  pointer-events: auto;
+  z-index: 2147483647;
+  /* Ensure controls can be interacted with */
+}
+
+.player-overlay-controls.fullscreen-mode {
+  left: 24px;
+  right: 24px;
+  bottom: 12px;
+  gap: 10px;
+  max-width: calc(100% - 48px);
+}
+
+.player-control-item {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  pointer-events: auto;
+}
+
+.audio-track-btn,
+.sound-toggle-btn,
+.fullscreen-toggle-btn,
+.more-options-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: rgba(0, 0, 0, 0.28);
+  border: none;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  color: #fff;
+  opacity: 1;
+  transition: background 0.18s ease, transform 0.18s ease;
+  user-select: none;
+  line-height: 0;
+  flex: 0 0 36px;
+}
+
+.audio-track-btn:hover,
+.sound-toggle-btn:hover,
+.fullscreen-toggle-btn:hover,
+.more-options-btn:hover {
+  background: rgba(0, 0, 0, 0.5);
+  transform: scale(1.08);
+}
+
+.player-overlay-controls.fullscreen-mode .audio-track-btn,
+.player-overlay-controls.fullscreen-mode .sound-toggle-btn,
+.player-overlay-controls.fullscreen-mode .fullscreen-toggle-btn,
+.player-overlay-controls.fullscreen-mode .more-options-btn {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+}
+
+@media (max-width: 420px) {
+  .player-overlay-controls {
+    left: 8px;
+    right: 8px;
+    bottom: 4px;
+    gap: 6px;
+    max-width: calc(100% - 16px);
+  }
+
+  .audio-track-btn,
+  .sound-toggle-btn,
+  .fullscreen-toggle-btn,
+  .more-options-btn {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+  }
+
+  .player-overlay-controls.fullscreen-mode {
+    left: 12px;
+    right: 12px;
+    bottom: 8px;
+    gap: 8px;
+    max-width: calc(100% - 24px);
+  }
+
+  .player-overlay-controls.fullscreen-mode .audio-track-btn,
+  .player-overlay-controls.fullscreen-mode .sound-toggle-btn,
+  .player-overlay-controls.fullscreen-mode .fullscreen-toggle-btn,
+  .player-overlay-controls.fullscreen-mode .more-options-btn {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+  }
+}
+
+.audio-track-icon {
+  width: 24px;
+  height: 24px;
+  display: block;
+  color: #fff;
+}
+
+/* Dropdown panel — appears above the button, Netflix-style */
+.audio-track-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  min-width: 200px;
+  background: rgba(20, 20, 20, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  animation: audioMenuIn 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+  z-index: 20;
+}
+
+.more-options-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  min-width: 200px;
+  background: rgba(20, 20, 20, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  animation: audioMenuIn 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+  z-index: 20;
+}
+
+.more-options-section-title {
+  padding: 10px 20px 6px;
+  color: rgba(255, 255, 255, 0.48);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+@keyframes audioMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.audio-track-menu-title {
+  padding: 14px 20px 10px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  letter-spacing: 0.3px;
+}
+
+.audio-track-option {
+  display: block;
+  width: 100%;
+  padding: 12px 20px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.95rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.audio-track-option:last-child {
+  border-bottom: none;
+}
+
+.audio-track-option:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.audio-track-option.active {
+  color: #fff;
+  font-weight: 600;
+}
+
+.audio-track-option:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.player-overlay-controls.fullscreen-mode .audio-track-menu {
+  right: auto;
+  left: 0;
+}
+
+/* ── Video Buffering / Loading Spinner ───────────────────────────────────── */
+.video-buffering-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 10;
+  pointer-events: none;
+}
+
+.video-buffering-spinner {
+  width: 64px;
+  height: 64px;
+  color: #e50914;
+  animation: bufferingSpin 0.9s linear infinite;
+  filter: drop-shadow(0 0 12px rgba(229, 9, 20, 0.5));
+}
+
+.video-buffering-spinner svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.video-buffering-spinner circle {
+  stroke-dasharray: 90, 150;
+  stroke-dashoffset: 0;
+  animation: bufferingDash 1.4s ease-in-out infinite;
+}
+
+@keyframes bufferingSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes bufferingDash {
+  0% {
+    stroke-dasharray: 1, 150;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 90, 150;
+    stroke-dashoffset: -35;
+  }
+  100% {
+    stroke-dasharray: 90, 150;
+    stroke-dashoffset: -124;
+  }
+}
+
+/* Fullscreen spinner sizing */
+.video-wrapper:fullscreen .video-buffering-spinner,
+.video-wrapper:-webkit-full-screen .video-buffering-spinner {
+  width: 80px;
+  height: 80px;
+}
