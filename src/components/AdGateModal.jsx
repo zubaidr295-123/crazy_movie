@@ -43,6 +43,11 @@ export default function AdGateModal({
     setAdClicked(true);
   };
 
+  // const handleOpenAd = () => {
+  //   // Open the HilltopAds Direct Link
+  //   window.open('https://fluffy-machine.com/bt3.VB0EPZ3/pVvEbzmmVoJCZCDQ0o2mOVTHkL2FNxzBAd5aLBTZYU5/OMTOY/3/M_T/Mn', '_blank');
+  //   setAdClicked(true);
+  // };
   const handleContinue = async () => {
     if (!canContinue || !adClicked) return;
     setBusy(true);
@@ -72,17 +77,17 @@ export default function AdGateModal({
           Verify your request to unlock <strong>{title}</strong>.
         </p>
         <p className="text-secondary small mb-4">
-          {adClicked 
-            ? "Verification complete! You can now start your download below." 
+          {adClicked
+            ? "Verification complete! You can now start your download below."
             : "Complete the security step below to generate your high-speed download link."}
         </p>
 
-        <div className="ad-slot rounded-4 border bg-black d-flex align-items-center justify-content-center mb-4 shadow-inner" style={{cursor: 'pointer'}} onClick={!adClicked ? handleOpenAd : undefined}>
+        <div className="ad-slot rounded-4 border bg-black d-flex align-items-center justify-content-center mb-4 shadow-inner" style={{ cursor: 'pointer' }} onClick={!adClicked ? handleOpenAd : undefined}>
           <div className="text-center px-3 py-5">
             {adClicked ? (
               <>
                 <div className="text-success display-4 mb-2">
-                   <i className="bi bi-patch-check-fill"></i>
+                  <i className="bi bi-patch-check-fill"></i>
                 </div>
                 <div className="text-white fw-bold mb-1 fs-5">Link Generated Successfully!</div>
                 <div className="text-success-50 small">Click the red button below to start.</div>
@@ -90,7 +95,7 @@ export default function AdGateModal({
             ) : (
               <>
                 <div className="text-white opacity-25 display-4 mb-2">
-                   <i className="bi bi-shield-lock"></i>
+                  <i className="bi bi-shield-lock"></i>
                 </div>
                 <div className="text-white fw-bold mb-1 fs-5">Click Here to Unlock Link</div>
                 <div className="text-white-50 small">

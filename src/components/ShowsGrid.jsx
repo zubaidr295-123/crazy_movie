@@ -65,8 +65,8 @@ const ShowsGrid = () => {
   const [showAdGate, setShowAdGate] = useState(false);
   const [pendingDownloadMovie, setPendingDownloadMovie] = useState(null);
   const [midStreamAdShown, setMidStreamAdShown] = useState(false);
-  const [qualityMode, setQualityMode] = useState('auto');
-  const [currentActiveQuality, setCurrentActiveQuality] = useState('1080p');
+  const [qualityMode, setQualityMode] = useState('720p');
+  const [currentActiveQuality, setCurrentActiveQuality] = useState('720p');
   const [showQualityMenu, setShowQualityMenu] = useState(false);
 
   const [downloadFeedback, setDownloadFeedback] = useState(null);
@@ -96,7 +96,11 @@ const ShowsGrid = () => {
   const bufferingStartRef = useRef(null);
   const bufferingCheckIntervalRef = useRef(null);
   const hlsRef = useRef(null);
-  
+  const lastTapRef = useRef({ time: 0, side: null, count: 0 });
+  const seekAccumulatorRef = useRef({ delta: 0, timeout: null });
+  const seekIndicatorTimeoutRef = useRef(null);
+  const [seekIndicator, setSeekIndicator] = useState({ show: false, side: '', text: '', key: 0 });
+
   const isHls = selectedMovie?.streamUrl?.includes('.m3u8');
 
   const requestWrapperFullscreen = () => {
@@ -126,13 +130,13 @@ const ShowsGrid = () => {
     if (selectedLang === lang) return;
     setAudioError(null);
     setSelectedLang(lang);
-    
+
     if (isHls && hlsRef.current) {
       // HLS Native Audio Switch
       const tracks = hlsRef.current.audioTracks;
       const targetIndex = tracks.findIndex(t => (t.name || '').toLowerCase().includes(lang === 'hi' ? 'hin' : 'eng'));
       if (targetIndex !== -1) {
-         hlsRef.current.audioTrack = targetIndex;
+        hlsRef.current.audioTrack = targetIndex;
       }
     } else {
       if (videoRef.current) {
@@ -163,7 +167,7 @@ const ShowsGrid = () => {
   const handleSeekCommit = (e) => {
     setIsSeeking(false);
     const newTime = parseFloat(e.target.value);
-    
+
     if (isHls && videoRef.current) {
       // HLS: just set currentTime directly — instant seek
       videoRef.current.currentTime = newTime;
@@ -217,6 +221,117 @@ const ShowsGrid = () => {
       console.error('Picture-in-picture failed', err);
     }
   };
+
+  const showSeekIndicator = useCallback((delta, displayAmount) => {
+    const amount = displayAmount !== undefined ? displayAmount : Math.abs(delta);
+    const side = delta > 0 ? 'right' : 'left';
+    setSeekIndicator(prev => ({
+      show: true,
+      side,
+      amount,
+      text: `${amount}`,
+      key: prev.key + 1
+    }));
+    if (seekIndicatorTimeoutRef.current) {
+      clearTimeout(seekIndicatorTimeoutRef.current);
+    }
+    seekIndicatorTimeoutRef.current = setTimeout(() => {
+      setSeekIndicator(prev => ({ ...prev, show: false }));
+    }, 600);
+  }, []);
+
+  const performSeek = useCallback((delta, displayAmount) => {
+    if (!videoRef.current) return;
+    showSeekIndicator(delta, displayAmount);
+
+    if (isHls) {
+      const video = videoRef.current;
+      let newTime = video.currentTime + delta;
+      newTime = Math.max(0, Math.min(newTime, mediaDuration || video.duration || newTime));
+      video.currentTime = newTime;
+      video.playbackRate = playbackRate;
+      setStreamOffset(0);
+      setCurrentTime(newTime);
+    } else {
+      seekAccumulatorRef.current.delta += delta;
+      if (seekAccumulatorRef.current.timeout) {
+        clearTimeout(seekAccumulatorRef.current.timeout);
+      }
+      seekAccumulatorRef.current.timeout = setTimeout(() => {
+        if (!videoRef.current) return;
+        const video = videoRef.current;
+        let newTime = streamOffset + video.currentTime + seekAccumulatorRef.current.delta;
+        newTime = Math.max(0, Math.min(newTime, mediaDuration || video.duration || newTime));
+        setSeekStartTime(newTime);
+        setStreamOffset(newTime);
+        setCurrentTime(0);
+        seekAccumulatorRef.current.delta = 0;
+        seekAccumulatorRef.current.timeout = null;
+      }, 250);
+    }
+  }, [isHls, playbackRate, streamOffset, mediaDuration, showSeekIndicator]);
+
+  const triggerSeek = useCallback((side) => {
+    const now = Date.now();
+
+    if (now - lastTapRef.current.time < 500 && lastTapRef.current.side === side) {
+      lastTapRef.current.count += 1;
+    } else {
+      lastTapRef.current.count = 1;
+    }
+
+    lastTapRef.current.time = now;
+    lastTapRef.current.side = side;
+
+    const seekAmount = 10;
+    const displayAmount = lastTapRef.current.count * 10;
+
+    performSeek(side === 'right' ? seekAmount : -seekAmount, displayAmount);
+  }, [performSeek]);
+
+  const handleVideoInteraction = useCallback((e) => {
+    if (e.target.closest('.player-overlay-controls') || e.target.closest('.audio-track-menu') || e.target.closest('.more-options-menu') || e.target.closest('.video-buffering-overlay')) return;
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    let clientX = e.clientX;
+    if (clientX === undefined && e.changedTouches && e.changedTouches.length > 0) {
+      clientX = e.changedTouches[0].clientX;
+    }
+    if (clientX === undefined) return;
+
+    const relativeX = (clientX - rect.left) / rect.width;
+
+    if (relativeX > 0.3 && relativeX < 0.7) {
+      if (videoRef.current) {
+        if (videoRef.current.paused) {
+          videoRef.current.play().catch(() => { });
+        } else {
+          videoRef.current.pause();
+        }
+      }
+      return;
+    }
+
+    const side = relativeX >= 0.7 ? 'right' : 'left';
+    triggerSeek(side);
+  }, [triggerSeek]);
+
+  useEffect(() => {
+    if (!showPlayer) return;
+    const handleKeyDown = (e) => {
+      const tag = e.target.tagName.toLowerCase();
+      if (tag === 'input' || tag === 'textarea') return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        triggerSeek('right');
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        triggerSeek('left');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showPlayer, triggerSeek]);
 
   // Close overlay menus when clicking outside
   useEffect(() => {
@@ -290,33 +405,33 @@ const ShowsGrid = () => {
   // HLS Initialization
   useEffect(() => {
     if (!videoRef.current || !selectedMovie || !showPlayer) return;
-    
+
     if (isHls && Hls.isSupported()) {
       if (hlsRef.current) {
         hlsRef.current.destroy();
       }
-      
+
       const hls = new Hls({ autoStartLoad: true });
       hlsRef.current = hls;
-      
+
       hls.loadSource(selectedMovie.streamUrl);
       hls.attachMedia(videoRef.current);
-      
+
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         setIsDualAudio(hls.audioTracks.length > 1);
         if (seekStartTime > 0) {
-           videoRef.current.currentTime = seekStartTime;
+          videoRef.current.currentTime = seekStartTime;
         }
-        videoRef.current.play().catch(() => {});
+        videoRef.current.play().catch(() => { });
       });
-      
+
       hls.on(Hls.Events.LEVEL_SWITCHED, (event, data) => {
         const level = hls.levels[data.level];
         if (level && level.height) {
           setCurrentActiveQuality(`${level.height}p`);
         }
       });
-      
+
       hls.on(Hls.Events.ERROR, (event, data) => {
         if (data.fatal) {
           switch (data.type) {
@@ -333,7 +448,7 @@ const ShowsGrid = () => {
         }
       });
     }
-    
+
     return () => {
       if (hlsRef.current) {
         hlsRef.current.destroy();
@@ -402,11 +517,11 @@ const ShowsGrid = () => {
         if (elapsed > 4000) { // 4 seconds of continuous buffering
           setCurrentActiveQuality(prev => {
             if (prev !== '240p' && videoRef.current) {
-               console.log(`[Auto Quality] Very slow network detected. Downgrading directly to 240p...`);
-               const currTime = videoRef.current.currentTime;
-               setStreamOffset(streamOffset + currTime);
-               setSeekStartTime(streamOffset + currTime);
-               setCurrentTime(0);
+              console.log(`[Auto Quality] Very slow network detected. Downgrading directly to 240p...`);
+              const currTime = videoRef.current.currentTime;
+              setStreamOffset(streamOffset + currTime);
+              setSeekStartTime(streamOffset + currTime);
+              setCurrentTime(0);
             }
             return '240p';
           });
@@ -432,7 +547,7 @@ const ShowsGrid = () => {
     if (q !== 'auto') {
       setCurrentActiveQuality(q);
     }
-    
+
     if (isHls && hlsRef.current) {
       // HLS: use native level switching (instant, no reload)
       if (q === 'auto') {
@@ -460,15 +575,15 @@ const ShowsGrid = () => {
 
   const handleWatch = async (movie) => {
     try {
-      window.open('https://fluffy-machine.com/b/3aV.0dPJ3kpwvQbEmhVeJ/ZnDe0/3-M/DZYnxHNdTvkm3hLsTNcKw/NdjNE/2MMIDdEk', '_blank');
+      // window.open('https://fluffy-machine.com/b/3aV.0dPJ3kpwvQbEmhVeJ/ZnDe0/3-M/DZYnxHNdTvkm3hLsTNcKw/NdjNE/2MMIDdEk', '_blank');
     } catch (e) {
       console.error('Popunder failed', e);
     }
     setMidStreamAdShown(false);
     setSelectedMovie(movie);
     setSelectedLang('hi'); // Default to Hindi
-    setQualityMode('auto');
-    setCurrentActiveQuality('1080p');
+    setQualityMode('720p');
+    setCurrentActiveQuality('720p');
     setShowQualityMenu(false);
     clearBufferingTimer();
     setPendingTime(0);
@@ -597,7 +712,7 @@ const ShowsGrid = () => {
           </div>
 
           <AdBanner />
-          <AdZone src="//shameful-farm.com/bPX.VTssd/GClt0gY_W/cM/ae-mV9juOZJUvlkk/PyTPciwRNgjqEV2yMjjLkWtANCzTAF2wMQTcY-zgMcwI" minHeight="250px" />
+          {/* <AdZone src="//shameful-farm.com/bPX.VTssd/GClt0gY_W/cM/ae-mV9juOZJUvlkk/PyTPciwRNgjqEV2yMjjLkWtANCzTAF2wMQTcY-zgMcwI" minHeight="250px" /> */}
         </div>
 
         {error && <Alert variant="danger" className="text-danger border-danger glass-card mb-5">{error}</Alert>}
@@ -679,7 +794,7 @@ const ShowsGrid = () => {
               const adCard = (
                 <Col key="mid-grid-ad" className="reveal visible d-flex align-items-center justify-content-center">
                   <Card className="grid-show-card glass-card border-0 h-100 shadow-lg overflow-hidden w-100 justify-content-center p-3 text-center" style={{ minHeight: '380px' }}>
-                    <AdZone src="//shameful-farm.com/bVXZV/s.dTGol_0/YiWfcn/ReUmW9huuZaUIlVktPdTdc/wqNwj/Eq2SN/DMU/tONBz/A/2wM/TmYc0mOHQW" minHeight="250px" />
+                    {/* <AdZone src="//shameful-farm.com/bVXZV/s.dTGol_0/YiWfcn/ReUmW9huuZaUIlVktPdTdc/wqNwj/Eq2SN/DMU/tONBz/A/2wM/TmYc0mOHQW" minHeight="250px" /> */}
                   </Card>
                 </Col>
               );
@@ -725,15 +840,16 @@ const ShowsGrid = () => {
                 className="video-wrapper position-relative"
                 onMouseMove={handleVideoMouseMove}
                 onMouseLeave={handleVideoMouseLeave}
+                onClick={handleVideoInteraction}
               >
                 <video
-                   ref={videoRef}
-                   key={isHls ? `${selectedMovie.id}-hls` : `${selectedMovie.id}-${selectedLang}`}
-                   autoPlay
-                   muted={isMuted}
-                   controlsList="nodownload nofullscreen noremoteplayback noplaybackrate"
-                   disablePictureInPicture
-                   src={!isHls ? `${selectedMovie.streamUrl}${selectedMovie.streamUrl.includes('?') ? '&' : '?'}lang=${selectedLang}&quality=${qualityMode === 'auto' ? currentActiveQuality : qualityMode}${seekStartTime > 0 ? `&start=${seekStartTime}` : ''}` : undefined}
+                  ref={videoRef}
+                  key={isHls ? `${selectedMovie.id}-hls` : `${selectedMovie.id}-${selectedLang}`}
+                  autoPlay
+                  muted={isMuted}
+                  controlsList="nodownload nofullscreen noremoteplayback noplaybackrate"
+                  disablePictureInPicture
+                  src={!isHls ? `${selectedMovie.streamUrl}${selectedMovie.streamUrl.includes('?') ? '&' : '?'}lang=${selectedLang}&quality=${qualityMode === 'auto' ? currentActiveQuality : qualityMode}${seekStartTime > 0 ? `&start=${seekStartTime}` : ''}` : undefined}
                   onPlay={() => { setIsPlaying(true); clearBufferingTimer(); handleVideoMouseMove(); }}
                   onPause={() => {
                     setIsPlaying(false);
@@ -746,24 +862,24 @@ const ShowsGrid = () => {
                   onVolumeChange={(e) => setIsMuted(e.target.muted)}
                   onRateChange={(e) => setPlaybackRate(e.target.playbackRate)}
                   onLoadedMetadata={(e) => {
-                      const video = e.target;
-                      video.playbackRate = playbackRate;
-                      if (isHls) {
-                        // HLS always reports the full duration
-                        if (video.duration) setMediaDuration(video.duration);
-                      } else {
-                        // Only set mediaDuration from the first load (full stream),
-                        // because after seeking the reported duration is shorter.
-                        if (video.duration && !mediaDuration) {
-                          setMediaDuration(video.duration);
-                        }
+                    const video = e.target;
+                    video.playbackRate = playbackRate;
+                    if (isHls) {
+                      // HLS always reports the full duration
+                      if (video.duration) setMediaDuration(video.duration);
+                    } else {
+                      // Only set mediaDuration from the first load (full stream),
+                      // because after seeking the reported duration is shorter.
+                      if (video.duration && !mediaDuration) {
+                        setMediaDuration(video.duration);
                       }
-                      if (pendingTime > 0) {
-                        video.currentTime = pendingTime;
-                        setPendingTime(0);
-                      }
-                      video.play().catch(() => {});
-                    }}
+                    }
+                    if (pendingTime > 0) {
+                      video.currentTime = pendingTime;
+                      setPendingTime(0);
+                    }
+                    video.play().catch(() => { });
+                  }}
                   onTimeUpdate={(e) => {
                     const videoTime = e.target.currentTime;
                     setCurrentTime(isHls ? videoTime : videoTime);
@@ -792,6 +908,17 @@ const ShowsGrid = () => {
                   </div>
                 )}
 
+                {/* Seek Indicator Overlay */}
+                <div className={`seek-indicator-overlay ${seekIndicator.side} ${seekIndicator.show ? 'show' : ''}`}>
+                  <div
+                    className={`seek-indicator-content anim-${seekIndicator.key % 2}`}
+                    data-digits={String(seekIndicator.amount || 5).length}
+                  >
+                    <i className={seekIndicator.side === 'left' ? 'bi bi-arrow-counterclockwise' : 'bi bi-arrow-clockwise'}></i>
+                    <span>{seekIndicator.text}</span>
+                  </div>
+                </div>
+
                 {/* Custom Player Controls */}
                 <div
                   ref={audioMenuRef}
@@ -799,16 +926,16 @@ const ShowsGrid = () => {
                   style={{ display: controlsVisible ? 'flex' : 'none', flexDirection: 'column', padding: '10px 0' }}
                 >
                   <div className="player-progress-container w-100" style={{ padding: '0 10px', marginBottom: '10px' }}>
-                     <input 
-                        type="range" 
-                        min="0" 
-                        max={mediaDuration || 0} 
-                        value={isSeeking ? seekValue : (isHls ? currentTime : (streamOffset + currentTime))} 
-                        onChange={handleSeekChange}
-                        onMouseUp={handleSeekCommit}
-                        onTouchEnd={handleSeekCommit}
-                        style={{ width: '100%', cursor: 'pointer', height: '6px', accentColor: '#e50914' }}
-                     />
+                    <input
+                      type="range"
+                      min="0"
+                      max={mediaDuration || 0}
+                      value={isSeeking ? seekValue : (isHls ? currentTime : (streamOffset + currentTime))}
+                      onChange={handleSeekChange}
+                      onMouseUp={handleSeekCommit}
+                      onTouchEnd={handleSeekCommit}
+                      style={{ width: '100%', cursor: 'pointer', height: '6px', accentColor: '#e50914' }}
+                    />
                   </div>
 
                   <div className="w-100" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -840,239 +967,239 @@ const ShowsGrid = () => {
 
                     <div className="player-control-right" style={{ display: 'flex', gap: isFullscreen ? '10px' : '8px' }}>
                       <div className="player-control-item">
-                      <button
-                        type="button"
-                        className="audio-track-btn"
-                        onClick={() => {
-                          setShowAudioMenu(prev => !prev);
-                          setShowMoreMenu(false);
-                        }}
-                        title="Audio language"
-                      aria-label="Audio language"
-                      aria-expanded={showAudioMenu}
-                    >
-                      <svg
-                        viewBox="0 0 36 36"
-                        aria-hidden="true"
-                        style={{ width: isFullscreen ? '30px' : '24px', height: isFullscreen ? '30px' : '24px', display: 'block' }}
-                      >
-                        <rect x="4" y="6" width="28" height="19" rx="3" ry="3" fill="#ffffff" />
-                        <polygon points="10,25 16,25 10,32" fill="#ffffff" />
-                        <rect x="8" y="11" width="20" height="2.5" rx="1.2" fill="#000000" />
-                        <rect x="8" y="16" width="14" height="2.5" rx="1.2" fill="#000000" />
-                      </svg>
-                    </button>
-                    {showAudioMenu && (
-                      <div className="audio-track-menu">
-                        <div className="audio-track-menu-title">Audio</div>
-                        {isDualAudio ? (
-                          <>
-                            <button
-                              className={`audio-track-option${selectedLang === 'hi' ? ' active' : ''}`}
-                              onClick={() => { handleLanguageChange('hi'); setShowAudioMenu(false); }}
-                            >Hindi</button>
-                            <button
-                              className={`audio-track-option${selectedLang === 'en' ? ' active' : ''}`}
-                              onClick={() => { handleLanguageChange('en'); setShowAudioMenu(false); }}
-                            >English</button>
-                          </>
-                        ) : (
-                          <button className="audio-track-option active" disabled>
-                            {selectedLang === 'hi' ? 'Hindi' : 'English'}
-                          </button>
+                        <button
+                          type="button"
+                          className="audio-track-btn"
+                          onClick={() => {
+                            setShowAudioMenu(prev => !prev);
+                            setShowMoreMenu(false);
+                          }}
+                          title="Audio language"
+                          aria-label="Audio language"
+                          aria-expanded={showAudioMenu}
+                        >
+                          <svg
+                            viewBox="0 0 36 36"
+                            aria-hidden="true"
+                            style={{ width: isFullscreen ? '30px' : '24px', height: isFullscreen ? '30px' : '24px', display: 'block' }}
+                          >
+                            <rect x="4" y="6" width="28" height="19" rx="3" ry="3" fill="#ffffff" />
+                            <polygon points="10,25 16,25 10,32" fill="#ffffff" />
+                            <rect x="8" y="11" width="20" height="2.5" rx="1.2" fill="#000000" />
+                            <rect x="8" y="16" width="14" height="2.5" rx="1.2" fill="#000000" />
+                          </svg>
+                        </button>
+                        {showAudioMenu && (
+                          <div className="audio-track-menu">
+                            <div className="audio-track-menu-title">Audio</div>
+                            {isDualAudio ? (
+                              <>
+                                <button
+                                  className={`audio-track-option${selectedLang === 'hi' ? ' active' : ''}`}
+                                  onClick={() => { handleLanguageChange('hi'); setShowAudioMenu(false); }}
+                                >Hindi</button>
+                                <button
+                                  className={`audio-track-option${selectedLang === 'en' ? ' active' : ''}`}
+                                  onClick={() => { handleLanguageChange('en'); setShowAudioMenu(false); }}
+                                >English</button>
+                              </>
+                            ) : (
+                              <button className="audio-track-option active" disabled>
+                                {selectedLang === 'hi' ? 'Hindi' : 'English'}
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
-                  </div>
 
-                  <div className="player-control-item">
-                    <button
-                      type="button"
-                      className="sound-toggle-btn"
-                      onClick={toggleMute}
-                      title={isMuted ? 'Unmute' : 'Mute'}
-                      aria-label={isMuted ? 'Unmute' : 'Mute'}
-                    >
-                      <svg
-                        viewBox="0 0 36 36"
-                        aria-hidden="true"
-                        style={{ width: isFullscreen ? '30px' : '24px', height: isFullscreen ? '30px' : '24px', display: 'block' }}
-                      >
-                        <path
-                          fill="currentColor"
-                          d="M5 14h7l8-7v22l-8-7H5v-8z"
-                        />
-                        {isMuted ? (
-                          <>
+                      <div className="player-control-item">
+                        <button
+                          type="button"
+                          className="sound-toggle-btn"
+                          onClick={toggleMute}
+                          title={isMuted ? 'Unmute' : 'Mute'}
+                          aria-label={isMuted ? 'Unmute' : 'Mute'}
+                        >
+                          <svg
+                            viewBox="0 0 36 36"
+                            aria-hidden="true"
+                            style={{ width: isFullscreen ? '30px' : '24px', height: isFullscreen ? '30px' : '24px', display: 'block' }}
+                          >
                             <path
                               fill="currentColor"
-                              d="M25.4 13.2l2.1-2.1 7.4 7.4-2.1 2.1-7.4-7.4z"
+                              d="M5 14h7l8-7v22l-8-7H5v-8z"
                             />
-                            <path
-                              fill="currentColor"
-                              d="M32.8 11.1l2.1 2.1-7.4 7.4-2.1-2.1 7.4-7.4z"
-                            />
-                          </>
-                        ) : (
-                          <>
-                            <path
-                              fill="currentColor"
-                              d="M24 12.5v3c1.1.7 1.8 1.6 1.8 2.5s-.7 1.8-1.8 2.5v3c2.8-1.1 4.8-3.2 4.8-5.5s-2-4.4-4.8-5.5z"
-                            />
-                            <path
-                              fill="currentColor"
-                              d="M24 6.8v3.1c4.4 1.6 7.2 4.6 7.2 8.1S28.4 24.5 24 26.1v3.1c6.1-1.9 10.2-6.1 10.2-11.2S30.1 8.7 24 6.8z"
-                            />
-                          </>
-                        )}
-                      </svg>
-                    </button>
-                  </div>
+                            {isMuted ? (
+                              <>
+                                <path
+                                  fill="currentColor"
+                                  d="M25.4 13.2l2.1-2.1 7.4 7.4-2.1 2.1-7.4-7.4z"
+                                />
+                                <path
+                                  fill="currentColor"
+                                  d="M32.8 11.1l2.1 2.1-7.4 7.4-2.1-2.1 7.4-7.4z"
+                                />
+                              </>
+                            ) : (
+                              <>
+                                <path
+                                  fill="currentColor"
+                                  d="M24 12.5v3c1.1.7 1.8 1.6 1.8 2.5s-.7 1.8-1.8 2.5v3c2.8-1.1 4.8-3.2 4.8-5.5s-2-4.4-4.8-5.5z"
+                                />
+                                <path
+                                  fill="currentColor"
+                                  d="M24 6.8v3.1c4.4 1.6 7.2 4.6 7.2 8.1S28.4 24.5 24 26.1v3.1c6.1-1.9 10.2-6.1 10.2-11.2S30.1 8.7 24 6.8z"
+                                />
+                              </>
+                            )}
+                          </svg>
+                        </button>
+                      </div>
 
-                  <div className="player-control-item">
-                    <button
-                      type="button"
-                      className="fullscreen-toggle-btn"
-                      onClick={toggleFullscreen}
-                      title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-                      aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-                    >
-                      <svg
-                        viewBox="0 0 36 36"
-                        aria-hidden="true"
-                        style={{ width: isFullscreen ? '30px' : '24px', height: isFullscreen ? '30px' : '24px', display: 'block' }}
-                      >
-                        {isFullscreen ? (
-                          <path
-                            fill="currentColor"
-                            d="M14 8h3v11H6v-3h8V8zm8 0v8h8v3H19V8h3zM6 20h11v8h-3v-5H6v-3zm13 0h11v3h-8v5h-3v-8z"
-                          />
-                        ) : (
-                          <path
-                            fill="currentColor"
-                            d="M6 6h11v3H9v8H6V6zm13 0h11v11h-3V9h-8V6zM6 19h3v8h8v3H6V19zm21 0h3v11H19v-3h8v-8z"
-                          />
-                        )}
-                      </svg>
-                    </button>
-                  </div>
+                      <div className="player-control-item">
+                        <button
+                          type="button"
+                          className="fullscreen-toggle-btn"
+                          onClick={toggleFullscreen}
+                          title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                        >
+                          <svg
+                            viewBox="0 0 36 36"
+                            aria-hidden="true"
+                            style={{ width: isFullscreen ? '30px' : '24px', height: isFullscreen ? '30px' : '24px', display: 'block' }}
+                          >
+                            {isFullscreen ? (
+                              <path
+                                fill="currentColor"
+                                d="M14 8h3v11H6v-3h8V8zm8 0v8h8v3H19V8h3zM6 20h11v8h-3v-5H6v-3zm13 0h11v3h-8v5h-3v-8z"
+                              />
+                            ) : (
+                              <path
+                                fill="currentColor"
+                                d="M6 6h11v3H9v8H6V6zm13 0h11v11h-3V9h-8V6zM6 19h3v8h8v3H6V19zm21 0h3v11H19v-3h8v-8z"
+                              />
+                            )}
+                          </svg>
+                        </button>
+                      </div>
 
-                  <div className="player-control-item">
-                    <button
-                      type="button"
-                      className="more-options-btn"
-                      onClick={() => {
-                        setShowMoreMenu(prev => {
-                          if (!prev) {
-                            setShowSpeedSubmenu(false);
-                            setShowQualityMenu(false);
-                          }
-                          return !prev;
-                        });
-                        setShowAudioMenu(false);
-                      }}
-                      title="More options"
-                      aria-label="More options"
-                      aria-expanded={showMoreMenu}
-                    >
-                      <svg
-                        viewBox="0 0 36 36"
-                        aria-hidden="true"
-                        style={{ width: isFullscreen ? '30px' : '24px', height: isFullscreen ? '30px' : '24px', display: 'block' }}
-                      >
-                        <circle cx="18" cy="9" r="3" fill="currentColor" />
-                        <circle cx="18" cy="18" r="3" fill="currentColor" />
-                        <circle cx="18" cy="27" r="3" fill="currentColor" />
-                      </svg>
-                    </button>
-                    {showMoreMenu && (
-                      <div className="more-options-menu">
-                        {!showSpeedSubmenu && !showQualityMenu ? (
-                          <>
-                            <div className="audio-track-menu-title">Options</div>
-                            <button
-                              className="audio-track-option"
-                              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-                              onClick={() => setShowQualityMenu(true)}
-                            >
-                              <span>Quality</span>
-                              <span style={{ opacity: 0.7, fontSize: '0.85em' }}>
-                                {qualityMode === 'auto' ? `Auto (${currentActiveQuality})` : qualityMode} ›
-                              </span>
-                            </button>
-                            <button
-                              className="audio-track-option"
-                              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-                              onClick={() => setShowSpeedSubmenu(true)}
-                            >
-                              <span>Playback speed</span>
-                              <span style={{ opacity: 0.7, fontSize: '0.85em' }}>{playbackRate === 1 ? 'Normal' : `${playbackRate}x`} ›</span>
-                            </button>
-                            <button
-                              className="audio-track-option"
-                              onClick={(event) => {
-                                toggleFullscreen(event);
-                                setShowMoreMenu(false);
-                              }}
-                            >
-                              {isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-                            </button>
-                          </>
-                        ) : showQualityMenu ? (
-                          <>
-                            <div className="audio-track-menu-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <button
-                                type="button"
-                                onClick={() => setShowQualityMenu(false)}
-                                style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '0', fontSize: '1.1em', lineHeight: 1 }}
-                                aria-label="Back"
-                              >‹</button>
-                              Quality
-                            </div>
-                            {['auto', '1080p', '720p', '480p', '360p', '240p'].map((q) => (
-                              <button
-                                key={q}
-                                className={`audio-track-option${qualityMode === q ? ' active' : ''}`}
-                                onClick={() => handleQualityChange(q)}
-                              >
-                                {q === 'auto' ? 'Auto (Recommended)' : q}
-                              </button>
-                            ))}
-                          </>
-                        ) : (
-                          <>
-                            <div className="audio-track-menu-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <button
-                                type="button"
-                                onClick={() => setShowSpeedSubmenu(false)}
-                                style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '0', fontSize: '1.1em', lineHeight: 1 }}
-                                aria-label="Back"
-                              >‹</button>
-                              Playback speed
-                            </div>
-                            {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => (
-                              <button
-                                key={rate}
-                                className={`audio-track-option${playbackRate === rate ? ' active' : ''}`}
-                                onClick={() => {
-                                  setVideoPlaybackRate(rate);
-                                  setShowMoreMenu(false);
-                                  setShowSpeedSubmenu(false);
-                                }}
-                              >
-                                {rate === 1 ? 'Normal' : `${rate}x`}
-                              </button>
-                            ))}
-                          </>
+                      <div className="player-control-item">
+                        <button
+                          type="button"
+                          className="more-options-btn"
+                          onClick={() => {
+                            setShowMoreMenu(prev => {
+                              if (!prev) {
+                                setShowSpeedSubmenu(false);
+                                setShowQualityMenu(false);
+                              }
+                              return !prev;
+                            });
+                            setShowAudioMenu(false);
+                          }}
+                          title="More options"
+                          aria-label="More options"
+                          aria-expanded={showMoreMenu}
+                        >
+                          <svg
+                            viewBox="0 0 36 36"
+                            aria-hidden="true"
+                            style={{ width: isFullscreen ? '30px' : '24px', height: isFullscreen ? '30px' : '24px', display: 'block' }}
+                          >
+                            <circle cx="18" cy="9" r="3" fill="currentColor" />
+                            <circle cx="18" cy="18" r="3" fill="currentColor" />
+                            <circle cx="18" cy="27" r="3" fill="currentColor" />
+                          </svg>
+                        </button>
+                        {showMoreMenu && (
+                          <div className="more-options-menu">
+                            {!showSpeedSubmenu && !showQualityMenu ? (
+                              <>
+                                <div className="audio-track-menu-title">Options</div>
+                                <button
+                                  className="audio-track-option"
+                                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                                  onClick={() => setShowQualityMenu(true)}
+                                >
+                                  <span>Quality</span>
+                                  <span style={{ opacity: 0.7, fontSize: '0.85em' }}>
+                                    {qualityMode === 'auto' ? `Auto (${currentActiveQuality})` : qualityMode} ›
+                                  </span>
+                                </button>
+                                <button
+                                  className="audio-track-option"
+                                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                                  onClick={() => setShowSpeedSubmenu(true)}
+                                >
+                                  <span>Playback speed</span>
+                                  <span style={{ opacity: 0.7, fontSize: '0.85em' }}>{playbackRate === 1 ? 'Normal' : `${playbackRate}x`} ›</span>
+                                </button>
+                                <button
+                                  className="audio-track-option"
+                                  onClick={(event) => {
+                                    toggleFullscreen(event);
+                                    setShowMoreMenu(false);
+                                  }}
+                                >
+                                  {isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                                </button>
+                              </>
+                            ) : showQualityMenu ? (
+                              <>
+                                <div className="audio-track-menu-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowQualityMenu(false)}
+                                    style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '0', fontSize: '1.1em', lineHeight: 1 }}
+                                    aria-label="Back"
+                                  >‹</button>
+                                  Quality
+                                </div>
+                                {['auto', '1080p', '720p', '480p', '360p', '240p'].map((q) => (
+                                  <button
+                                    key={q}
+                                    className={`audio-track-option${qualityMode === q ? ' active' : ''}`}
+                                    onClick={() => handleQualityChange(q)}
+                                  >
+                                    {q === 'auto' ? 'Auto (Recommended)' : q}
+                                  </button>
+                                ))}
+                              </>
+                            ) : (
+                              <>
+                                <div className="audio-track-menu-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowSpeedSubmenu(false)}
+                                    style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '0', fontSize: '1.1em', lineHeight: 1 }}
+                                    aria-label="Back"
+                                  >‹</button>
+                                  Playback speed
+                                </div>
+                                {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => (
+                                  <button
+                                    key={rate}
+                                    className={`audio-track-option${playbackRate === rate ? ' active' : ''}`}
+                                    onClick={() => {
+                                      setVideoPlaybackRate(rate);
+                                      setShowMoreMenu(false);
+                                      setShowSpeedSubmenu(false);
+                                    }}
+                                  >
+                                    {rate === 1 ? 'Normal' : `${rate}x`}
+                                  </button>
+                                ))}
+                              </>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        )}
+            )}
             {audioError && (
               <Alert variant="warning" className="m-0 rounded-0 text-center fw-bold" style={{ fontSize: '0.85rem' }}>
                 <i className="bi bi-exclamation-triangle-fill me-2"></i>
